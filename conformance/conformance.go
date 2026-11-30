@@ -157,6 +157,21 @@ type Factory struct {
 	//
 	// Required by RunOperations and ignored by Run: an HTTP server leaves it nil.
 	ServeOp func(r router.Router, op router.Operation, body []byte, who Identity) Response
+
+	// Internet says every request arrives from the Internet (the edge marks no request as local).
+	// There a protected route needs the second factor: the clauses that expect an identity to be
+	// served send it with AssuranceMultiFactor, and internet_requires_second_factor checks that a
+	// single-factor one gets 401. A transport with a local door (server/httpd) leaves it false.
+	Internet bool
+}
+
+// served is who a clause sends when it expects the route to serve: on an Internet-only transport
+// the identity carries the second factor every protected route asks for there.
+func served(f Factory, who Identity) Identity {
+	if f.Internet && who.UserID != "" {
+		who.Assurance = model.AssuranceMultiFactor
+	}
+	return who
 }
 
 // Run executes every clause of the Router contract against the implementation.
@@ -212,6 +227,25 @@ func Run(t *testing.T, f Factory) {
 	t.Run("mfa_on_authenticated_route", func(t *testing.T) { mfaOnAuthenticatedRoute(t, f) })
 	t.Run("public_mfa_route_fails_at_startup", func(t *testing.T) { publicMFARouteFailsAtStartup(t, f) })
 	t.Run("routes_report_mfa", func(t *testing.T) { routesReportMFA(t, f) })
+	t.Run("internet_requires_second_factor", func(t *testing.T) { internetRequiresSecondFactor(t, f) })
+}
+
+// internetRequiresSecondFactor: on an Internet-only transport a stolen single-factor session must
+// not open any protected route, guarded or authenticated — the rule server/httpd applies to its
+// Internet door.
+func internetRequiresSecondFactor(t *testing.T, f Factory) {
+	if !f.Internet {
+		t.Skip("the transport has a local door: Factory.Internet is false")
+	}
+	r, serve := build(t, f)
+	r.Get(testPath, ok("get")).Requires(Resource, Action)
+	r.Post(testPath, ok("post")).Authenticated()
+	if got := serve("GET", testPath, nil, Authorized); got.Status != 401 {
+		t.Errorf("from the Internet a single-factor identity on a guarded route gets 401, got %d", got.Status)
+	}
+	if got := serve("POST", testPath, nil, Unauthorized); got.Status != 401 {
+		t.Errorf("from the Internet a single-factor identity on an authenticated route gets 401, got %d", got.Status)
+	}
 }
 
 // RunOperations executes every clause of the OperationRegistry contract: an operation registered by name is
@@ -393,7 +427,7 @@ func guardedServesAuthorized(t *testing.T, f Factory) {
 	r, serve := build(t, f)
 	r.Get(testPath, ok("get")).Requires(Resource, Action)
 
-	got := serve("GET", testPath, nil, Authorized)
+	got := serve("GET", testPath, nil, served(f, Authorized))
 	if got.Status != 200 {
 		t.Errorf("a guarded route SERVES an identity the authorizer grants: got %d, want 200 (a gate that runs before identity makes this impossible)", got.Status)
 		return
@@ -408,7 +442,7 @@ func guardedRejectsUnauthorized(t *testing.T, f Factory) {
 	r, serve := build(t, f)
 	r.Get(testPath, ok("get")).Requires(Resource, Action)
 
-	if got := serve("GET", testPath, nil, Unauthorized); got.Status != 403 {
+	if got := serve("GET", testPath, nil, served(f, Unauthorized)); got.Status != 403 {
 		t.Errorf("a valid identity WITHOUT the permission is rejected with 403, got %d", got.Status)
 	}
 }
@@ -418,7 +452,7 @@ func authenticatedServesAnyIdentity(t *testing.T, f Factory) {
 	r.Get(testPath, ok("get")).Authenticated()
 
 	// Any identity, even one no authorizer grants anything to.
-	if got := serve("GET", testPath, nil, Unauthorized); got.Status != 200 {
+	if got := serve("GET", testPath, nil, served(f, Unauthorized)); got.Status != 200 {
 		t.Errorf("an Authenticated route serves ANY identity, no permission checked: got %d", got.Status)
 	}
 	if got := serve("GET", testPath, nil, Anonymous); got.Status != 403 {
@@ -442,7 +476,7 @@ func authnRunsBeforeTheGate(t *testing.T, f Factory) {
 		ctx.Write([]byte(ctx.UserID()))
 	}).Public()
 
-	got := serve("GET", testPath, nil, Authorized)
+	got := serve("GET", testPath, nil, served(f, Authorized))
 	if string(got.Body) != UserAuthorized {
 		t.Errorf("the gate ran before identity was established: no caller can ever be authorized; handler saw UserID %q, want %q", got.Body, UserAuthorized)
 	}
