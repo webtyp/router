@@ -20,6 +20,11 @@ func (p Policy) MaxRequestBytes(n int64) Policy {
 	return p
 }
 
+// RequestByteLimit is the effective cap a transport enforces while reading the body: MaxRequestBytes, or
+// DefaultMaxRequestBytes when unset. A transport reads at most this many bytes (server/httpd answers 413 past it),
+// so an oversized body never reaches memory.
+func (p Policy) RequestByteLimit() int64 { return p.maxBytes() }
+
 // maxBytes resolves the effective cap: a non-positive value means the default,
 // so the zero value of Policy is the hardened policy.
 func (p Policy) maxBytes() int64 {

@@ -227,3 +227,13 @@ func TestPolicy_BodyTooLargeReportsSecurityEvent(t *testing.T) {
 		t.Fatalf("reported events = %+v, want 1 RequestTooLarge from 198.51.100.7", got)
 	}
 }
+
+// TestRequestByteLimit: the cap a transport enforces while reading is the default, or what MaxRequestBytes set.
+func TestRequestByteLimit(t *testing.T) {
+	if got := (Policy{}).RequestByteLimit(); got != DefaultMaxRequestBytes {
+		t.Errorf("zero Policy limit = %d, want %d", got, DefaultMaxRequestBytes)
+	}
+	if got := (Policy{}).MaxRequestBytes(10 << 20).RequestByteLimit(); got != 10<<20 {
+		t.Errorf("raised limit = %d, want %d", got, 10<<20)
+	}
+}

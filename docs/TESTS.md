@@ -134,3 +134,4 @@
 | [TestMockContext_PostDecodesTheJSONBody](../tests/mock_decode_test.go) | MockContext PostDecodesTheJSONBody |
 | [TestServe_ServesAMockRouterOverHTTP](../tests/mock_decode_test.go) | Serve ServesAMockRouterOverHTTP |
 | [TestHandler_CanBeWrappedByATest](../tests/mock_decode_test.go) | Handler CanBeWrappedByATest |
+| [TestRequestByteLimit](../security/security_test.go) | the cap a transport enforces while reading the body: the default, or what MaxRequestBytes set |
