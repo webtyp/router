@@ -18,8 +18,8 @@ const (
 // presente pero vacío ("?k=") devuelve "" con ok true — ausente y vacío son
 // cosas distintas y el llamador debe poder distinguirlas.
 //
-// path es lo que devuelve Context.Path(): puede traer o no query string, y
-// puede traer un fragmento. Todo lo que sigue al primer "#" se descarta antes
+// path es una URI con su query: "?"+ctx.RawQuery() en un handler (Context.Path()
+// nunca trae la query), r.URL.RequestURI() con net/http. Puede traer un fragmento. Todo lo que sigue al primer "#" se descarta antes
 // de parsear: el fragmento nunca viaja al servidor y su presencia en un valor
 // sólo puede venir de un llamador tratando de confundir a un validador.
 //
