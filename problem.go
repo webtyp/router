@@ -12,6 +12,7 @@ var statusOfKind = []struct {
 	{model.ErrorInvalid, 400},
 	{model.ErrorNotFound, 404},
 	{model.ErrorConflict, 409},
+	{model.ErrorForbidden, 403},
 	{model.ErrorUnreachable, 503},
 }
 
