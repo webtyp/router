@@ -135,3 +135,4 @@
 | [TestServe_ServesAMockRouterOverHTTP](../tests/mock_decode_test.go) | Serve ServesAMockRouterOverHTTP |
 | [TestHandler_CanBeWrappedByATest](../tests/mock_decode_test.go) | Handler CanBeWrappedByATest |
 | [TestRequestByteLimit](../security/security_test.go) | the cap a transport enforces while reading the body: the default, or what MaxRequestBytes set |
+| [TestPolicy_BlobWorkersAndCrossOriginIsolated](../security/security_test.go) | CSP policy allows blob workers and cross-origin isolation when configured |

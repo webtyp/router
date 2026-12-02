@@ -28,6 +28,8 @@ const (
 	HeaderPermissionsPolicy       = "Permissions-Policy"
 	HeaderStrictTransportSecurity = "Strict-Transport-Security"
 	HeaderXFrameOptions           = "X-Frame-Options"
+	HeaderCrossOriginOpener       = "Cross-Origin-Opener-Policy"
+	HeaderCrossOriginEmbedder     = "Cross-Origin-Embedder-Policy"
 )
 
 // DefaultContentSecurityPolicy is the hardened Content-Security-Policy.
@@ -55,6 +57,8 @@ const (
 	DefaultPermissionsPolicy       = "camera=(), microphone=(), geolocation=(), payment=()"
 	DefaultStrictTransportSecurity = "max-age=63072000; includeSubDomains"
 	DefaultXFrameOptions           = "DENY"
+	CrossOriginOpenerSameOrigin    = "same-origin"
+	CrossOriginEmbedderRequireCorp = "require-corp"
 )
 
 // CSP directive names and base sources. The zero value of Policy rebuilds
@@ -71,11 +75,13 @@ const (
 	directiveFormAction            = "form-action"
 	directiveFrameAncestors        = "frame-ancestors"
 	directiveRequireTrustedTypes   = "require-trusted-types-for"
+	directiveWorkerSrc             = "worker-src"
 	directiveReportTo              = "report-to"
 )
 
 const (
 	sourceSelf          = "'self'"
+	sourceBlob          = "blob:"
 	sourceNone          = "'none'"
 	sourceStrictDynamic = "'strict-dynamic'"
 	sourceWasmUnsafe    = "'wasm-unsafe-eval'"
@@ -125,10 +131,12 @@ type Policy struct {
 	scriptHashes    []string
 	fonts           []string
 	frameAncestors  []string
-	reportEndpoint  string
-	reporter        securityevent.Reporter
-	hasReporter     bool
-	maxRequestBytes int64
+	reportEndpoint      string
+	reporter            securityevent.Reporter
+	hasReporter         bool
+	maxRequestBytes     int64
+	blobWorkers         bool
+	crossOriginIsolated bool
 }
 
 // AllowImages adds origins to the img-src directive, beside 'self' and data:.
@@ -189,6 +197,19 @@ func (p Policy) WithReporter(r securityevent.Reporter) Policy {
 	return p
 }
 
+// AllowBlobWorkers adds worker-src 'self' blob: for runtimes that spawn inline Blob Web Workers.
+func (p Policy) AllowBlobWorkers() Policy {
+	p.blobWorkers = true
+	return p
+}
+
+// CrossOriginIsolated emits Cross-Origin-Opener-Policy: same-origin and
+// Cross-Origin-Embedder-Policy: require-corp (required by SharedArrayBuffer / multi-threaded WASM).
+func (p Policy) CrossOriginIsolated() Policy {
+	p.crossOriginIsolated = true
+	return p
+}
+
 // Middleware returns the policy as router middleware. Install it with r.Use()
 // before any route.
 func (p Policy) Middleware() router.Middleware {
@@ -202,6 +223,10 @@ func (p Policy) Middleware() router.Middleware {
 			ctx.SetHeader(HeaderReferrerPolicy, DefaultReferrerPolicy)
 			ctx.SetHeader(HeaderPermissionsPolicy, DefaultPermissionsPolicy)
 			ctx.SetHeader(HeaderXFrameOptions, p.frameOptions())
+			if p.crossOriginIsolated {
+				ctx.SetHeader(HeaderCrossOriginOpener, CrossOriginOpenerSameOrigin)
+				ctx.SetHeader(HeaderCrossOriginEmbedder, CrossOriginEmbedderRequireCorp)
+			}
 			if tlsRequest(ctx) {
 				ctx.SetHeader(HeaderStrictTransportSecurity, DefaultStrictTransportSecurity)
 			}
@@ -235,6 +260,9 @@ func (p Policy) contentSecurityPolicy() string {
 		directiveFormAction + sourceSeparator + sourceSelf,
 		directiveFrameAncestors + sourceSeparator + p.frameAncestorsValue(),
 		directiveRequireTrustedTypes + sourceSeparator + trustedTypesScript,
+	}
+	if p.blobWorkers {
+		directives = append(directives, directiveWorkerSrc+sourceSeparator+sourceSelf+sourceSeparator+sourceBlob)
 	}
 	if p.reportEndpoint != "" {
 		directives = append(directives, directiveReportTo+sourceSeparator+reportGroupCSP)

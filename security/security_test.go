@@ -237,3 +237,22 @@ func TestRequestByteLimit(t *testing.T) {
 		t.Errorf("raised limit = %d, want %d", got, 10<<20)
 	}
 }
+
+func TestPolicy_BlobWorkersAndCrossOriginIsolated(t *testing.T) {
+	r := &mock.Router{}
+	r.Use(Policy{}.AllowBlobWorkers().CrossOriginIsolated().Middleware())
+	r.Get("/ok", func(ctx router.Context) { ctx.WriteStatus(200) }).Public()
+
+	ctx := &mock.Context{InMethod: "GET", InPath: "/ok"}
+	r.Invoke("GET", "/ok", ctx)
+
+	if csp := ctx.GetHeader(HeaderContentSecurityPolicy); !fmt.Contains(csp, "worker-src 'self' blob:") {
+		t.Errorf("CSP = %q, want worker-src 'self' blob:", csp)
+	}
+	if got := ctx.GetHeader(HeaderCrossOriginOpener); got != CrossOriginOpenerSameOrigin {
+		t.Errorf("COOP = %q, want %q", got, CrossOriginOpenerSameOrigin)
+	}
+	if got := ctx.GetHeader(HeaderCrossOriginEmbedder); got != CrossOriginEmbedderRequireCorp {
+		t.Errorf("COEP = %q, want %q", got, CrossOriginEmbedderRequireCorp)
+	}
+}
