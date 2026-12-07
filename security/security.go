@@ -76,6 +76,8 @@ const (
 	directiveFrameAncestors        = "frame-ancestors"
 	directiveRequireTrustedTypes   = "require-trusted-types-for"
 	directiveWorkerSrc             = "worker-src"
+	directiveFrameSrc              = "frame-src"
+	directiveMediaSrc              = "media-src"
 	directiveReportTo              = "report-to"
 )
 
@@ -136,6 +138,7 @@ type Policy struct {
 	hasReporter         bool
 	maxRequestBytes     int64
 	blobWorkers         bool
+	blobMedia           bool
 	crossOriginIsolated bool
 }
 
@@ -203,6 +206,14 @@ func (p Policy) AllowBlobWorkers() Policy {
 	return p
 }
 
+// AllowBlobMedia allows same-origin blob: URLs in frame-src, img-src and media-src
+// for packages that render or print in-memory PDFs, images or video (e.g. webtyp/print,
+// components/mediaviewer). Default policy keeps blob: closed for apps that do not need it.
+func (p Policy) AllowBlobMedia() Policy {
+	p.blobMedia = true
+	return p
+}
+
 // CrossOriginIsolated emits Cross-Origin-Opener-Policy: same-origin and
 // Cross-Origin-Embedder-Policy: require-corp (required by SharedArrayBuffer / multi-threaded WASM).
 func (p Policy) CrossOriginIsolated() Policy {
@@ -252,7 +263,7 @@ func (p Policy) contentSecurityPolicy() string {
 		directiveDefaultSrc + sourceSeparator + baseDefaultSrc,
 		directiveScriptSrc + sourceSeparator + p.scriptSrcValue(),
 		directiveStyleSrc + sourceSeparator + extendSource(baseStyleSrc, p.styles),
-		directiveImgSrc + sourceSeparator + extendSource(baseImgSrc, p.images),
+		directiveImgSrc + sourceSeparator + p.imgSrcValue(),
 		directiveConnectSrc + sourceSeparator + extendSource(baseConnectSrc, p.connections),
 		directiveFontSrc + sourceSeparator + extendSource(baseFontSrc, p.fonts),
 		directiveObjectSrc + sourceSeparator + sourceNone,
@@ -263,6 +274,12 @@ func (p Policy) contentSecurityPolicy() string {
 	}
 	if p.blobWorkers {
 		directives = append(directives, directiveWorkerSrc+sourceSeparator+sourceSelf+sourceSeparator+sourceBlob)
+	}
+	if p.blobMedia {
+		directives = append(directives,
+			directiveFrameSrc+sourceSeparator+sourceSelf+sourceSeparator+sourceBlob,
+			directiveMediaSrc+sourceSeparator+sourceSelf+sourceSeparator+sourceBlob,
+		)
 	}
 	if p.reportEndpoint != "" {
 		directives = append(directives, directiveReportTo+sourceSeparator+reportGroupCSP)
@@ -288,6 +305,14 @@ func (p Policy) scriptSrcValue() string {
 	parts := append(hashes, sourceStrictDynamic, sourceWasmUnsafe)
 	parts = append(parts, p.scripts...)
 	return fmt.JoinSlice(parts, sourceSeparator)
+}
+
+func (p Policy) imgSrcValue() string {
+	base := baseImgSrc
+	if p.blobMedia {
+		base += sourceSeparator + sourceBlob
+	}
+	return extendSource(base, p.images)
 }
 
 // extendSource appends allowances to a directive's base sources.

@@ -256,3 +256,23 @@ func TestPolicy_BlobWorkersAndCrossOriginIsolated(t *testing.T) {
 		t.Errorf("COEP = %q, want %q", got, CrossOriginEmbedderRequireCorp)
 	}
 }
+
+func TestPolicy_BlobMedia(t *testing.T) {
+	r := &mock.Router{}
+	r.Use(Policy{}.AllowBlobMedia().AllowImages("https://cdn.test").Middleware())
+	r.Get("/ok", func(ctx router.Context) { ctx.WriteStatus(200) }).Public()
+
+	ctx := &mock.Context{InMethod: "GET", InPath: "/ok"}
+	r.Invoke("GET", "/ok", ctx)
+
+	csp := ctx.GetHeader(HeaderContentSecurityPolicy)
+	for _, want := range []string{
+		"img-src 'self' data: blob: https://cdn.test",
+		"frame-src 'self' blob:",
+		"media-src 'self' blob:",
+	} {
+		if !fmt.Contains(csp, want) {
+			t.Errorf("CSP = %q, want %q", csp, want)
+		}
+	}
+}

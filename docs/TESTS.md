@@ -49,6 +49,7 @@
 | [TestPatternNames](../tests/pattern_test.go) | PatternNames |
 | [TestPolicyDefaults](../security/security_test.go) | PolicyDefaults |
 | [TestPolicyNoTLS](../security/security_test.go) | PolicyNoTLS |
+| [TestPolicy_BlobMedia](../security/security_test.go) | Policy_BlobMedia |
 | [TestPolicy_BodyTooLargeReportsSecurityEvent](../security/security_test.go) | Policy_BodyTooLargeReportsSecurityEvent |
 | [TestPolicy_DefaultIncludesTrustedTypes](../security/security_test.go) | Policy_DefaultIncludesTrustedTypes |
 | [TestPolicy_ReportEndpointEmitsHeaderAndDirective](../security/security_test.go) | Policy_ReportEndpointEmitsHeaderAndDirective |
