@@ -39,3 +39,15 @@ type Caller interface {
 type FileSender interface {
 	SendFile(op Operation, fields model.Encodable, file []byte, into model.Decodable, done func(err error))
 }
+
+// FileFetcher is the capability of a Caller that downloads a file: the Read of an entity's file operation (crud mounts
+// it as "<entity>_file"), for the record with id. done receives the raw bytes and their type (the Content-Type the
+// server sent). A Caller that cannot download is not a FileFetcher:
+//
+//	fetcher, ok := caller.(router.FileFetcher)
+//	fetcher.FetchFile(router.Operation{Module: "clinical_encounter", Entity: "attachment_file", Action: model.Read}, id, done)
+//
+// rpc's Caller and crud's loopback implement it.
+type FileFetcher interface {
+	FetchFile(op Operation, id string, done func(file []byte, mime string, err error))
+}
