@@ -5,7 +5,7 @@ import (
 
 	"webtyp.com/router"
 	"webtyp.com/router/conformance"
-	"webtyp.com/router/mock"
+	"webtyp.com/router/backend/mock"
 )
 
 // mockUserHeader is how this test's authentication seam learns who is calling. A real

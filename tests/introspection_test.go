@@ -5,7 +5,7 @@ import (
 
 	"webtyp.com/model"
 	"webtyp.com/router"
-	"webtyp.com/router/mock"
+	"webtyp.com/router/backend/mock"
 )
 
 type dummyPolicy struct {

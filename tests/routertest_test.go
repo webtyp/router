@@ -4,8 +4,8 @@ import (
 	"testing"
 	"webtyp.com/fmt"
 	"webtyp.com/router"
-	"webtyp.com/router/mock"
-	"webtyp.com/router/routertest"
+	"webtyp.com/router/backend/mock"
+	"webtyp.com/router/backend/routertest"
 )
 
 type recordingTB struct {

@@ -5,7 +5,7 @@ import (
 
 	"webtyp.com/model"
 	"webtyp.com/router"
-	"webtyp.com/router/mock"
+	"webtyp.com/router/backend/mock"
 )
 
 // El vocabulario RBAC de una ruta es tipado, y eso compra dos garantías que un `string`

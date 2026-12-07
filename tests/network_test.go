@@ -3,7 +3,7 @@ package router_test
 import (
 	"testing"
 	"webtyp.com/router"
-	"webtyp.com/router/mock"
+	"webtyp.com/router/backend/mock"
 )
 
 func TestFromInternet_Unmarked(t *testing.T) {

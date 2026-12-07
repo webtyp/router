@@ -251,7 +251,7 @@ func internetRequiresSecondFactor(t *testing.T, f Factory) {
 // RunOperations executes every clause of the OperationRegistry contract: an operation registered by name is
 // served by that name, reports its argument schema, passes the same access gate as any route, and surfaces a
 // plain-text error body. Only an implementation that is both a Router and an OperationRegistry runs it (today
-// router/mock); an HTTP server runs Run alone.
+// router/backend/mock); an HTTP server runs Run alone.
 //
 //	conformance.RunOperations(t, factory) // factory.ServeOp is required here
 func RunOperations(t *testing.T, f Factory) {

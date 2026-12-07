@@ -6,7 +6,7 @@ import (
 
 	"webtyp.com/model"
 	"webtyp.com/router"
-	"webtyp.com/router/mock"
+	"webtyp.com/router/backend/mock"
 )
 
 // callerProbe is a minimal model.Decodable so a test can prove Caller decodes the
@@ -93,5 +93,26 @@ func TestMockCaller_Error(t *testing.T) {
 
 	if !called {
 		t.Error("done was not called")
+	}
+}
+
+type fileSenderDouble struct{ fakeCallerForFiles }
+
+type fakeCallerForFiles struct{}
+
+func (fakeCallerForFiles) Call(router.Operation, model.Encodable, model.Decodable, func(error)) {}
+func (fakeCallerForFiles) Dispatch(router.Operation, model.Encodable)                           {}
+func (fileSenderDouble) SendFile(router.Operation, model.Encodable, []byte, model.Decodable, func(error)) {
+}
+
+// A screen asks a Caller for uploads as a capability: one that uploads is a FileSender, one that does not is seen.
+func TestFileSender_IsACapabilityOfTheCaller(t *testing.T) {
+	var uploads router.Caller = fileSenderDouble{}
+	if _, ok := uploads.(router.FileSender); !ok {
+		t.Fatal("a caller with SendFile must satisfy router.FileSender")
+	}
+	var plain router.Caller = fakeCallerForFiles{}
+	if _, ok := plain.(router.FileSender); ok {
+		t.Fatal("a caller without SendFile must not satisfy router.FileSender")
 	}
 }

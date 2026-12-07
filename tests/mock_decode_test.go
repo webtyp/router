@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	"webtyp.com/router"
-	"webtyp.com/router/mock"
-	"webtyp.com/router/routertest"
+	"webtyp.com/router/backend/mock"
+	"webtyp.com/router/backend/routertest"
 )
 
 // The mock Context decodes the arguments the way every deployed transport does (router.DecodeArgs): a GET carries them in its query,

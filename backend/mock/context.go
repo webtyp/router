@@ -7,6 +7,7 @@ import (
 	"webtyp.com/json"
 	"webtyp.com/model"
 	"webtyp.com/router"
+	"webtyp.com/router/backend"
 )
 
 // Context buffers the response and lets tests set the request fields.
@@ -23,7 +24,7 @@ type Context struct {
 	mu          sync.RWMutex
 	response    bytes.Buffer
 	headers     map[string]string
-	cookies     map[string]router.Cookie
+	cookies     map[string]backend.Cookie
 	values      map[string]string
 	paramNames  []string
 	paramValues []string
@@ -130,20 +131,20 @@ func (c *Context) Param(name string) string {
 	return ""
 }
 
-func (c *Context) SetCookie(cookie router.Cookie) {
+func (c *Context) SetCookie(cookie backend.Cookie) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.cookies == nil {
-		c.cookies = make(map[string]router.Cookie)
+		c.cookies = make(map[string]backend.Cookie)
 	}
 	c.cookies[cookie.Name] = cookie
 }
 
-func (c *Context) Cookie(name string) (router.Cookie, bool) {
+func (c *Context) Cookie(name string) (backend.Cookie, bool) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 	if c.cookies == nil {
-		return router.Cookie{}, false
+		return backend.Cookie{}, false
 	}
 	cookie, ok := c.cookies[name]
 	return cookie, ok
@@ -208,3 +209,4 @@ func (c *Context) Encode(v model.Encodable) error {
 }
 
 var _ router.Context = (*Context)(nil)
+var _ backend.Cookies = (*Context)(nil)

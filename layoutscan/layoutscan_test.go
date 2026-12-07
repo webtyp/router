@@ -121,48 +121,6 @@ func TestR2_DocsPrefixNotExempt(t *testing.T) {
 	}
 }
 
-// TestR3_MissingBuildTag: modules/m/browser.go without tag triggers RuleMissingBuildTag
-func TestR3_MissingBuildTag(t *testing.T) {
-	dir := t.TempDir()
-	writeFile(t, dir, "modules/m/browser.go", "package m\n")
-
-	v := VerifyLayout(dir)
-	if !hasRule(v, RuleMissingBuildTag) {
-		t.Errorf("VerifyLayout = %+v; want rule %s", v, RuleMissingBuildTag)
-	}
-}
-
-// TestR3_FalsePositive: server.go with correct //go:build !browser header and mid-file comment has 0 violations
-func TestR3_FalsePositive(t *testing.T) {
-	dir := t.TempDir()
-	src := `//go:build !browser
-package m
-
-// comment mentioning //go:build wasm inside body
-func Foo() {}
-`
-	writeFile(t, dir, "modules/m/server.go", src)
-
-	v := VerifyLayout(dir)
-	if len(v) != 0 {
-		t.Errorf("VerifyLayout = %+v; want 0 violations", v)
-	}
-}
-
-// TestR4_WrongBuildTag: modules/m/browser.go with //go:build wasm triggers RuleWrongBuildTag
-func TestR4_WrongBuildTag(t *testing.T) {
-	dir := t.TempDir()
-	src := `//go:build wasm
-package m
-`
-	writeFile(t, dir, "modules/m/browser.go", src)
-
-	v := VerifyLayout(dir)
-	if !hasRule(v, RuleWrongBuildTag) {
-		t.Errorf("VerifyLayout = %+v; want rule %s", v, RuleWrongBuildTag)
-	}
-}
-
 // TestR5_TestOutsideTests: modules/m/m_test.go triggers RuleTestOutsideTests
 func TestR5_TestOutsideTests(t *testing.T) {
 	dir := t.TempDir()
@@ -241,10 +199,10 @@ func Register(r router.Router) {
 // TestAccumulation: tree with violations of R1, R2 and R5 produces 3 violations
 func TestAccumulation(t *testing.T) {
 	dir := t.TempDir()
-	writeFile(t, dir, "modules/m/init.go", "package m\n")       // R1
+	writeFile(t, dir, "modules/m/init.go", "package m\n") // R1
 	writeFile(t, dir, "modules/m/server.go", "//go:build !browser\npackage m\n")
 	writeFile(t, dir, "modules/m/browser.go", "//go:build browser\npackage m\n")
-	writeFile(t, dir, "modules/m/sub/x.go", "package sub\n")    // R2
+	writeFile(t, dir, "modules/m/sub/x.go", "package sub\n")     // R2
 	writeFile(t, dir, "modules/m/m_test.go", "package m_test\n") // R5
 
 	v := VerifyLayout(dir)
@@ -255,7 +213,6 @@ func TestAccumulation(t *testing.T) {
 		t.Errorf("VerifyLayout = %+v; expected R1, R2, R5", v)
 	}
 }
-
 
 func TestT1(t *testing.T) {
 	dir := t.TempDir()
@@ -269,33 +226,6 @@ func TestT1(t *testing.T) {
 	}
 }
 
-func TestT2(t *testing.T) {
-	dir := t.TempDir()
-	writeFile(t, dir, "modules/a/server.go", "//go:build !wasm\n\npackage m\n")
-	v := VerifyLayout(dir)
-	if len(v) != 1 || v[0].Rule != RuleWrongBuildTag {
-		t.Errorf("VerifyLayout = %+v; want 1 %s", v, RuleWrongBuildTag)
-	}
-}
-
-func TestT3(t *testing.T) {
-	dir := t.TempDir()
-	writeFile(t, dir, "modules/a/browser.go", "package m\n")
-	v := VerifyLayout(dir)
-	if len(v) != 1 || v[0].Rule != RuleMissingBuildTag {
-		t.Errorf("VerifyLayout = %+v; want 1 %s", v, RuleMissingBuildTag)
-	}
-}
-
-func TestT4(t *testing.T) {
-	dir := t.TempDir()
-	writeFile(t, dir, "modules/a/module.go", "//go:build browser\n\npackage m\n")
-	v := VerifyLayout(dir)
-	if len(v) != 1 || v[0].Rule != RuleUnexpectedBuildTag {
-		t.Errorf("VerifyLayout = %+v; want 1 %s", v, RuleUnexpectedBuildTag)
-	}
-}
-
 func TestT5(t *testing.T) {
 	dir := t.TempDir()
 	writeFile(t, dir, "modules/server.go", "//go:build !browser\n\npackage m\n")
@@ -303,15 +233,6 @@ func TestT5(t *testing.T) {
 	v := VerifyLayout(dir)
 	if len(v) != 0 {
 		t.Errorf("VerifyLayout = %+v; want 0 violations", v)
-	}
-}
-
-func TestT10(t *testing.T) {
-	dir := t.TempDir()
-	writeFile(t, dir, "config/x.go", "//go:build browser && !wasm\n\npackage config\n")
-	v := VerifyLayout(dir)
-	if len(v) != 1 || v[0].Rule != RuleBrowserWithoutWasm {
-		t.Errorf("VerifyLayout = %+v; want 1 %s", v, RuleBrowserWithoutWasm)
 	}
 }
 
@@ -323,7 +244,6 @@ func TestT11(t *testing.T) {
 		t.Errorf("VerifyLayout = %+v; want 1 %s", v, RuleForbiddenFileName)
 	}
 }
-
 
 func TestCheckWebMains_OneMainPerFolder(t *testing.T) {
 	cases := []struct {
@@ -343,24 +263,6 @@ func TestCheckWebMains_OneMainPerFolder(t *testing.T) {
 				"web/browser/main.go": "//go:build wasm\n\npackage main\nfunc main() {}\n",
 			},
 			want: "",
-		},
-		{
-			files: map[string]string{
-				"web/browser/main.go": "//go:build browser\n\npackage main\nfunc main() {}\n",
-			},
-			want: RuleWrongBuildTag,
-		},
-		{
-			files: map[string]string{
-				"web/server/main.go": "//go:build !browser\n\npackage main\nfunc main() {}\n",
-			},
-			want: RuleWrongBuildTag,
-		},
-		{
-			files: map[string]string{
-				"web/edge/main.go": "//go:build wasm && !browser\n\npackage main\nfunc main() {}\n",
-			},
-			want: RuleWrongBuildTag,
 		},
 		{
 			files: map[string]string{
@@ -392,6 +294,12 @@ func TestCheckWebMains_OneMainPerFolder(t *testing.T) {
 			},
 			want: RuleEdgeDirectory,
 		},
+		{
+			files: map[string]string{
+				"web/webworkers/pdf/main.go": "//go:build wasm && tinygo\n\npackage main\nfunc main() {}\n",
+			},
+			want: "",
+		},
 	}
 
 	for i, tc := range cases {
@@ -411,5 +319,29 @@ func TestCheckWebMains_OneMainPerFolder(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestR2_SideFoldersExempt: backend/, frontend/ and buildassets/ are the sides of a module (BUILD_DESTINATIONS D34)
+func TestR2_SideFoldersExempt(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, dir, "modules/m/module.go", "package m\n")
+	writeFile(t, dir, "modules/m/backend/store.go", "package backend\n")
+	writeFile(t, dir, "modules/m/frontend/watch.go", "package frontend\n")
+	writeFile(t, dir, "modules/m/buildassets/css.go", "package buildassets\n")
+
+	if v := VerifyLayout(dir); len(v) != 0 {
+		t.Errorf("VerifyLayout = %+v; want 0 violations", v)
+	}
+}
+
+// TestBuildTags_LeftToGotest: a tagged file is not reported here; gotest (sides) owns the tag rule
+func TestBuildTags_LeftToGotest(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, dir, "modules/m/module.go", "//go:build wasm\n\npackage m\n")
+	writeFile(t, dir, "web/browser/main.go", "//go:build browser\n\npackage main\nfunc main() {}\n")
+
+	if v := VerifyLayout(dir); len(v) != 0 {
+		t.Errorf("VerifyLayout = %+v; want 0 violations", v)
 	}
 }

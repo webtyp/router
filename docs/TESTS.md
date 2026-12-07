@@ -12,7 +12,9 @@
 | [TestCSPKeepsWasmUnsafeEval](../security/security_test.go) | CSPKeepsWasmUnsafeEval |
 | [TestCallerContract](../tests/caller_test.go) | CallerContract |
 | [TestCheckWebMains_OneMainPerFolder](../layoutscan/layoutscan_test.go) | CheckWebMains_OneMainPerFolder |
-| [TestCookies](../tests/router_test.go) | Cookies |
+| [TestFileSender_IsACapabilityOfTheCaller](../tests/caller_test.go) | a caller that uploads is a router.FileSender; one that does not is seen |
+| [TestCookies_TransportWithCookiesRoundTrips](../tests/cookies_test.go) | a transport with cookies answers through backend.Cookies |
+| [TestCookies_TransportWithoutCookiesIsSeen](../tests/cookies_test.go) | a transport without cookies is seen and answered with ErrNoCookies |
 | [TestDecodeArgs_BodyErrorIsReturned](../tests/query_codec_test.go) | DecodeArgs_BodyErrorIsReturned |
 | [TestDecodeArgs_GetIgnoresTheBody](../tests/query_codec_test.go) | DecodeArgs_GetIgnoresTheBody |
 | [TestDecodeArgs_GetUsesTheQuery](../tests/query_codec_test.go) | DecodeArgs_GetUsesTheQuery |
@@ -73,12 +75,11 @@
 | [TestR1_Negative](../layoutscan/layoutscan_test.go) | R1_Negative |
 | [TestR2_DataNotExempt](../layoutscan/layoutscan_test.go) | R2_DataNotExempt |
 | [TestR2_DocsExempt](../layoutscan/layoutscan_test.go) | R2_DocsExempt |
+| [TestR2_SideFoldersExempt](../layoutscan/layoutscan_test.go) | backend/, frontend/ and buildassets/ are allowed in a module |
+| [TestBuildTags_LeftToGotest](../layoutscan/layoutscan_test.go) | build tags are not reported here: gotest (sides) owns the rule |
 | [TestR2_DocsNestedExempt](../layoutscan/layoutscan_test.go) | R2_DocsNestedExempt |
 | [TestR2_DocsPrefixNotExempt](../layoutscan/layoutscan_test.go) | R2_DocsPrefixNotExempt |
 | [TestR2_Subdirectory](../layoutscan/layoutscan_test.go) | R2_Subdirectory |
-| [TestR3_FalsePositive](../layoutscan/layoutscan_test.go) | R3_FalsePositive |
-| [TestR3_MissingBuildTag](../layoutscan/layoutscan_test.go) | R3_MissingBuildTag |
-| [TestR4_WrongBuildTag](../layoutscan/layoutscan_test.go) | R4_WrongBuildTag |
 | [TestR5_Negative](../layoutscan/layoutscan_test.go) | R5_Negative |
 | [TestR5_TestOutsideTests](../layoutscan/layoutscan_test.go) | R5_TestOutsideTests |
 | [TestR6_UntypedResult](../layoutscan/layoutscan_test.go) | R6_UntypedResult |
@@ -95,7 +96,6 @@
 | [TestRoutertestAssertPublicRoutesExact](../tests/routertest_test.go) | RoutertestAssertPublicRoutesExact |
 | [TestRoutertestAssertPublicRoutesMissing](../tests/routertest_test.go) | RoutertestAssertPublicRoutesMissing |
 | [TestRoutertestAssertPublicRoutesUnexpected](../tests/routertest_test.go) | RoutertestAssertPublicRoutesUnexpected |
-| [TestSameSiteConstants](../tests/router_test.go) | SameSiteConstants |
 | [TestScanAliasedImport](../routescan/routescan_test.go) | ScanAliasedImport |
 | [TestScanChainedCalls](../routescan/routescan_test.go) | ScanChainedCalls |
 | [TestScanConstPath](../routescan/routescan_test.go) | ScanConstPath |
@@ -111,11 +111,7 @@
 | [TestStatusOf_KindOfStatus_RoundTrip](../tests/problem_test.go) | StatusOf_KindOfStatus_RoundTrip |
 | [TestStreamer_DoneEndsALoopingHandler](../tests/router_test.go) | Streamer_DoneEndsALoopingHandler |
 | [TestT1](../layoutscan/layoutscan_test.go) | T1 |
-| [TestT10](../layoutscan/layoutscan_test.go) | T10 |
 | [TestT11](../layoutscan/layoutscan_test.go) | T11 |
-| [TestT2](../layoutscan/layoutscan_test.go) | T2 |
-| [TestT3](../layoutscan/layoutscan_test.go) | T3 |
-| [TestT4](../layoutscan/layoutscan_test.go) | T4 |
 | [TestT5](../layoutscan/layoutscan_test.go) | T5 |
 | [TestTable_NoPolicy](../tests/table_test.go) | Table_NoPolicy |
 | [TestTable_PublicWithoutArgs](../tests/table_test.go) | Table_PublicWithoutArgs |

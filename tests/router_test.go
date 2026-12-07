@@ -12,7 +12,6 @@ import (
 // por la interfaz — sin fallbacks a `net/http`.
 type fakeContext struct {
 	values  map[string]string
-	cookies map[string]router.Cookie
 	userID  string
 }
 
@@ -38,19 +37,6 @@ func (f *fakeContext) Value(key string) string {
 }
 func (f *fakeContext) Param(name string) string {
 	return ""
-}
-func (f *fakeContext) SetCookie(c router.Cookie) {
-	if f.cookies == nil {
-		f.cookies = make(map[string]router.Cookie)
-	}
-	f.cookies[c.Name] = c
-}
-func (f *fakeContext) Cookie(name string) (router.Cookie, bool) {
-	if f.cookies == nil {
-		return router.Cookie{}, false
-	}
-	c, ok := f.cookies[name]
-	return c, ok
 }
 func (f *fakeContext) SetUserID(id string)               { f.userID = id }
 func (f *fakeContext) UserID() string                    { return f.userID }
@@ -301,39 +287,6 @@ func TestRouterContracts(t *testing.T) {
 	m.MountAPI(r)
 }
 
-// TestCookies verifica ida y vuelta de cookies.
-func TestCookies(t *testing.T) {
-	ctx := &fakeContext{}
-
-	// Escribe una cookie
-	cookie := router.Cookie{
-		Name:     "sid",
-		Value:    "xyz123",
-		Path:     "/",
-		Secure:   true,
-		HttpOnly: true,
-		SameSite: router.SameSiteLax,
-	}
-	ctx.SetCookie(cookie)
-
-	// Lee la cookie
-	read, ok := ctx.Cookie("sid")
-	if !ok {
-		t.Fatalf("Cookie(\"sid\") should exist")
-	}
-	if read.Name != "sid" || read.Value != "xyz123" {
-		t.Fatalf("Cookie mismatch: got %+v, want %+v", read, cookie)
-	}
-	if read.Secure != true || read.HttpOnly != true {
-		t.Fatalf("Cookie flags mismatch: Secure=%v, HttpOnly=%v", read.Secure, read.HttpOnly)
-	}
-
-	// Cookie no existente
-	_, ok = ctx.Cookie("nonexistent")
-	if ok {
-		t.Fatalf("Cookie(\"nonexistent\") should not exist")
-	}
-}
 
 // TestRouteMetadata verifica que Requires() registra metadatos de permiso.
 func TestRouteMetadata(t *testing.T) {
@@ -390,24 +343,6 @@ func TestPublicRoute(t *testing.T) {
 	}
 }
 
-// TestSameSiteConstants verifica que SameSite está bien tipado.
-func TestSameSiteConstants(t *testing.T) {
-	tests := []struct {
-		name  string
-		value router.SameSite
-	}{
-		{"Default", router.SameSiteDefault},
-		{"Lax", router.SameSiteLax},
-		{"Strict", router.SameSiteStrict},
-		{"None", router.SameSiteNone},
-	}
-
-	for _, tt := range tests {
-		if int(tt.value) < 0 || int(tt.value) > 3 {
-			t.Fatalf("SameSite %s out of range: %d", tt.name, tt.value)
-		}
-	}
-}
 
 // Un stream que hace bucle (push) debe terminar cuando el cliente se va, no
 // cuando por casualidad falle la próxima escritura: Done() es esa señal.

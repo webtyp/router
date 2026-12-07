@@ -24,3 +24,18 @@ type Caller interface {
 	// Dispatch is fire-and-forget (no response expected).
 	Dispatch(op Operation, args model.Encodable)
 }
+
+// FileSender is the capability of a Caller that uploads a file: the Create of an entity with a file field. fields are
+// the record's other fields (they travel as the query), file is the raw bytes (the body), into receives the stored
+// record. A Caller that cannot upload is not a FileSender, and the screen that needs one asks for it:
+//
+//	sender, ok := caller.(router.FileSender)
+//	if !ok {
+//		return ErrNoFileUpload // this transport does not upload files
+//	}
+//	sender.SendFile(router.Operation{Module: "clinical_encounter", Entity: "visit_photo", Action: model.Create}, &photo, data, &photo, done)
+//
+// rpc's Caller and crud's loopback implement it.
+type FileSender interface {
+	SendFile(op Operation, fields model.Encodable, file []byte, into model.Decodable, done func(err error))
+}

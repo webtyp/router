@@ -6,7 +6,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"webtyp.com/router/mock"
+	"webtyp.com/router/backend/mock"
 )
 
 // Serve starts a real HTTP server (net/http/httptest, closed when the test ends) in front of a mock router: every request becomes a

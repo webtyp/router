@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"go/ast"
 	"go/parser"
-	"go/build/constraint"
 	"go/token"
 	"os"
 	"path"
@@ -31,28 +30,34 @@ type Violation struct {
 
 // Rule constants exported for stable test assertions.
 const (
-	RuleForbiddenFileName  = "forbidden-file-name"
+	RuleForbiddenFileName = "forbidden-file-name"
 	// RuleModuleSubdirectory flags subdirectories inside a module directory (R2).
-	// Exact directory name "docs" is exempt because module documentation lives
-	// alongside what it documents.
+	// docs/ and the side folders (backend/, frontend/, buildassets/) are exempt.
 	RuleModuleSubdirectory = "module-subdirectory"
-	RuleMissingBuildTag    = "missing-build-tag"
-	RuleUnexpectedBuildTag = "unexpected-build-tag"
 	RuleTestOutsideTests   = "test-outside-tests"
 	RuleUntypedResult      = "untyped-result"
 	RuleRegisterArity      = "register-arity"
-	RuleWrongBuildTag      = "wrong-build-tag"
 	RuleUnknownWebMain     = "unknown-web-main"
 	RuleEdgeDirectory      = "edge-directory"
-	RuleBrowserWithoutWasm = "browser-without-wasm"
 )
 
-const (
-	tagBrowser    = "browser"
-	tagNotBrowser = "!browser"
-	tagNotWasm    = "!wasm"
-	tagWasm       = "wasm"
-)
+// Build tags are not checked here: devflow's gotest (sides) owns that rule, so it lives in one place.
+
+// allowedModuleDirs are the only folders a module may hold: its docs and the three sides of BUILD_DESTINATIONS D34
+// (server-only code, code that needs syscall/js, code that only runs while sitec builds).
+var allowedModuleDirs = []string{"docs", "backend", "frontend", "buildassets"}
+
+// webFolders are the binary folders under web/: one main per folder, plus the static files and the Web Workers.
+var webFolders = []string{"browser", "server", "edge", "public", "webworkers"}
+
+func isOneOf(name string, set []string) bool {
+	for _, s := range set {
+		if s == name {
+			return true
+		}
+	}
+	return false
+}
 
 // VerifyLayout reports EVERY structural violation under rootDir.
 //
@@ -68,7 +73,6 @@ func VerifyLayout(rootDir string) []Violation {
 	checkModules(rootDir, &violations)
 	checkWebMains(rootDir, &violations)
 	checkRegisterArity(rootDir, &violations)
-	checkBrowserWithoutWasm(rootDir, &violations)
 
 	return violations
 }
@@ -155,7 +159,7 @@ func checkModules(rootDir string, violations *[]Violation) {
 
 		if !entry.IsDir() {
 			if strings.HasSuffix(fileName, ".go") {
-				checkModuleFile(rootDir, relFile, fullPath, false, violations)
+				checkModuleFile(relFile, fullPath, violations)
 			}
 			continue
 		}
@@ -174,13 +178,9 @@ func checkModules(rootDir string, violations *[]Violation) {
 			fullSub := filepath.Join(mDir, subName)
 
 			if mEntry.IsDir() {
-				// `docs` es la única excepción a la planitud de un módulo: la
-				// razón de R2 es que un subdirectorio esconde código sin dueño
-				// (un internal/, un paquete auxiliar, una copia local de algo
-				// que debía estar aguas arriba). La documentación no es eso —
-				// vive junto a lo que documenta y se mueve con ello. `data/`
-				// NO se exime: datos junto al código sí son lo que R2 busca.
-				if subName == "docs" {
+				// R2: a subdirectory hides code without an owner (an internal/, a local copy of something that belongs
+				// upstream). docs/ moves with what it documents, and the side folders are how D34 separates binaries.
+				if isOneOf(subName, allowedModuleDirs) {
 					continue
 				}
 				// R2: RuleModuleSubdirectory
@@ -188,7 +188,7 @@ func checkModules(rootDir string, violations *[]Violation) {
 					File:    relSub,
 					Line:    0,
 					Rule:    RuleModuleSubdirectory,
-					Message: fmt.Sprintf("%s: subdirectories inside module directory modules/%s are forbidden", relSub, m),
+					Message: fmt.Sprintf("%s: modules/%s may only hold docs/, backend/, frontend/ and buildassets/", relSub, m),
 				})
 				continue
 			}
@@ -197,7 +197,7 @@ func checkModules(rootDir string, violations *[]Violation) {
 			if isForbiddenFileName(subName) {
 				msg := fmt.Sprintf("%s: `%s` is forbidden in module directory", relSub, subName)
 				if subName == "init.go" {
-					msg = fmt.Sprintf("%s: `init.go` is not a module file — split it into `server.go` (`//go:build !browser`) and `browser.go` (`//go:build browser`)", relSub)
+					msg = fmt.Sprintf("%s: `init.go` is not a module file — server code goes to backend/, code that needs syscall/js to frontend/, the rest stays in the module root", relSub)
 				}
 				*violations = append(*violations, Violation{
 					File:    relSub,
@@ -208,53 +208,24 @@ func checkModules(rootDir string, violations *[]Violation) {
 			}
 
 			if strings.HasSuffix(subName, ".go") {
-				checkModuleFile(rootDir, relSub, fullSub, true, violations)
+				checkModuleFile(relSub, fullSub, violations)
 			}
 		}
 	}
 }
 
-// checkModuleFile inspects a Go file in modules/ or modules/<m>/ for R3, R4, R6.
-func checkModuleFile(rootDir, relFile, fullPath string, inSubdir bool, violations *[]Violation) {
-	baseName := filepath.Base(relFile)
-
-	want := ""
-	hasWant := false
-
-	if baseName == "server.go" {
-		want = tagNotBrowser
-		hasWant = true
-	} else if baseName == "browser.go" {
-		want = tagBrowser
-		hasWant = true
-	} else if inSubdir && baseName == "module.go" {
-		want = ""
-		hasWant = true
-	} else if inSubdir && (baseName == "svg.go" || baseName == "css.go") {
-		want = tagNotWasm
-		hasWant = true
-	}
-
+// checkModuleFile inspects a Go file in modules/ or modules/<m>/ for R6.
+func checkModuleFile(relFile, fullPath string, violations *[]Violation) {
 	fset := token.NewFileSet()
 	f, err := parser.ParseFile(fset, fullPath, nil, parser.ParseComments)
 	if err != nil {
-		rule := RuleUntypedResult
-		if hasWant {
-			rule = RuleWrongBuildTag
-		}
 		*violations = append(*violations, Violation{
 			File:    relFile,
 			Line:    0,
-			Rule:    rule,
+			Rule:    RuleUntypedResult,
 			Message: err.Error(),
 		})
 		return
-	}
-
-	headerComments := parseHeaderComments(fset, f)
-
-	if hasWant {
-		checkExactTag(relFile, want, headerComments, violations)
 	}
 
 	// R6: RuleUntypedResult
@@ -275,24 +246,6 @@ func checkModuleFile(rootDir, relFile, fullPath string, inSubdir bool, violation
 			}
 		}
 	}
-}
-
-// parseHeaderComments extracts comment lines appearing before the package clause.
-func parseHeaderComments(fset *token.FileSet, f *ast.File) []string {
-	var lines []string
-	pkgLine := fset.Position(f.Package).Line
-	for _, cg := range f.Comments {
-		if fset.Position(cg.Pos()).Line >= pkgLine {
-			continue
-		}
-		for _, c := range cg.List {
-			for _, l := range strings.Split(c.Text, "\n") {
-				l = strings.TrimSpace(l)
-				lines = append(lines, l)
-			}
-		}
-	}
-	return lines
 }
 
 // isUntypedArray reports whether expr represents []any or []interface{}.
@@ -368,66 +321,7 @@ func countParams(params *ast.FieldList) int {
 	return count
 }
 
-
-// buildLine returns the //go:build expression of the file header, or "" when
-// there is none. The text is the canonical form of constraint.Expr.String().
-func buildLine(header []string) (string, error) {
-	for _, line := range header {
-		if constraint.IsGoBuild(line) {
-			expr, err := constraint.Parse(line)
-			if err != nil {
-				return "", err
-			}
-			return expr.String(), nil
-		}
-	}
-	return "", nil
-}
-
-func checkExactTag(relFile, want string, header []string, violations *[]Violation) {
-	got, err := buildLine(header)
-	if err != nil {
-		*violations = append(*violations, Violation{
-			File:    relFile,
-			Line:    0,
-			Rule:    RuleWrongBuildTag,
-			Message: relFile + ": " + err.Error(),
-		})
-		return
-	}
-
-	if got == "" && want == "" {
-		return
-	}
-	if got == "" && want != "" {
-		*violations = append(*violations, Violation{
-			File:    relFile,
-			Line:    0,
-			Rule:    RuleMissingBuildTag,
-			Message: fmt.Sprintf("%s: must carry `//go:build %s`", relFile, want),
-		})
-		return
-	}
-	if got != "" && want == "" {
-		*violations = append(*violations, Violation{
-			File:    relFile,
-			Line:    0,
-			Rule:    RuleUnexpectedBuildTag,
-			Message: fmt.Sprintf("%s: must carry NO build tag (found `//go:build %s`)", relFile, got),
-		})
-		return
-	}
-	if got != want {
-		*violations = append(*violations, Violation{
-			File:    relFile,
-			Line:    0,
-			Rule:    RuleWrongBuildTag,
-			Message: fmt.Sprintf("%s: carries `//go:build %s`, must carry `//go:build %s`", relFile, got, want),
-		})
-	}
-}
-
-// checkWebMains enforces one main per folder in web/ and no edge/ at the root (Stage 2).
+// checkWebMains enforces one binary per folder in web/ and no edge/ at the root.
 func checkWebMains(rootDir string, violations *[]Violation) {
 	if fi, err := os.Stat(filepath.Join(rootDir, "edge")); err == nil && fi.IsDir() {
 		*violations = append(*violations, Violation{
@@ -453,7 +347,7 @@ func checkWebMains(rootDir string, violations *[]Violation) {
 		if d.IsDir() {
 			if path.Dir(relPath) == "web" {
 				name := d.Name()
-				if name != "browser" && name != "server" && name != "edge" && name != "public" {
+				if !isOneOf(name, webFolders) {
 					hasGo := false
 					entries, _ := os.ReadDir(fpath)
 					for _, e := range entries {
@@ -467,7 +361,7 @@ func checkWebMains(rootDir string, violations *[]Violation) {
 							File:    relPath,
 							Line:    0,
 							Rule:    RuleUnknownWebMain,
-							Message: fmt.Sprintf("%s/: unknown binary folder; web/ holds browser/, server/, edge/ and public/", relPath),
+							Message: fmt.Sprintf("%s/: unknown binary folder; web/ holds browser/, server/, edge/, public/ and webworkers/", relPath),
 						})
 					}
 				}
@@ -492,190 +386,6 @@ func checkWebMains(rootDir string, violations *[]Violation) {
 				})
 			}
 			return nil
-		}
-
-		if !strings.HasSuffix(d.Name(), ".go") || strings.HasSuffix(d.Name(), "_test.go") {
-			return nil
-		}
-
-		// Only check mains in browser, server, edge
-		dir := path.Dir(relPath)
-		if dir != "web/browser" && dir != "web/server" && dir != "web/edge" {
-			return nil
-		}
-
-		if d.Name() != "main.go" {
-			return nil
-		}
-
-		fset := token.NewFileSet()
-		f, err := parser.ParseFile(fset, fpath, nil, parser.ParseComments)
-		if err != nil {
-			*violations = append(*violations, Violation{
-				File:    relPath,
-				Line:    0,
-				Rule:    RuleWrongBuildTag,
-				Message: err.Error(),
-			})
-			return nil
-		}
-
-		headerComments := parseHeaderComments(fset, f)
-		got, err := buildLine(headerComments)
-		if err != nil {
-			*violations = append(*violations, Violation{
-				File:    relPath,
-				Line:    0,
-				Rule:    RuleWrongBuildTag,
-				Message: relPath + ": " + err.Error(),
-			})
-			return nil
-		}
-
-		if got != "" {
-			expr, err := constraint.Parse("//go:build " + got)
-			if err != nil {
-				*violations = append(*violations, Violation{
-					File:    relPath,
-					Line:    0,
-					Rule:    RuleWrongBuildTag,
-					Message: err.Error(),
-				})
-				return nil
-			}
-
-			hasBrowserTag := false
-			var walk func(constraint.Expr)
-			walk = func(e constraint.Expr) {
-				switch e := e.(type) {
-				case *constraint.TagExpr:
-					if e.Tag == tagBrowser {
-						hasBrowserTag = true
-					}
-				case *constraint.NotExpr:
-					walk(e.X)
-				case *constraint.AndExpr:
-					walk(e.X)
-					walk(e.Y)
-				case *constraint.OrExpr:
-					walk(e.X)
-					walk(e.Y)
-				}
-			}
-			walk(expr)
-
-			if hasBrowserTag {
-				*violations = append(*violations, Violation{
-					File:    relPath,
-					Line:    0,
-					Rule:    RuleWrongBuildTag,
-					Message: fmt.Sprintf("%s: a main carries no destination tag; its folder already separates it", relPath),
-				})
-				return nil
-			}
-		}
-
-		switch bin := path.Base(dir); bin {
-		case "browser", "edge":
-			if got != "" && got != "wasm" {
-				*violations = append(*violations, Violation{
-					File:    relPath,
-					Line:    0,
-					Rule:    RuleWrongBuildTag,
-					Message: fmt.Sprintf("%s: carries `//go:build %s`, allowed: none or `//go:build wasm`", relPath, got),
-				})
-			}
-		case "server":
-			if got != "" && got != "!wasm" {
-				*violations = append(*violations, Violation{
-					File:    relPath,
-					Line:    0,
-					Rule:    RuleWrongBuildTag,
-					Message: fmt.Sprintf("%s: carries `//go:build %s`, allowed: none or `//go:build !wasm`", relPath, got),
-				})
-			}
-		}
-
-		return nil
-	})
-}
-
-
-
-// onlyBuildsAsNativeBrowser reports whether the expression can hold with
-// browser=true only when wasm=false — a build that never exists, because the
-// browser binary is always wasm.
-func onlyBuildsAsNativeBrowser(expr constraint.Expr) bool {
-	for _, others := range []bool{false, true} {
-		eval := func(browser, wasm bool) bool {
-			return expr.Eval(func(tag string) bool {
-				switch tag {
-				case tagBrowser:
-					return browser
-				case tagWasm:
-					return wasm
-				}
-				return others
-			})
-		}
-		// Executor Note: Added `&& !eval(false, false)` because `!wasm` alone would return true otherwise.
-		if eval(true, false) && !eval(true, true) && !eval(false, false) {
-			return true
-		}
-	}
-	return false
-}
-
-// checkBrowserWithoutWasm enforces browser without !wasm (Stage 3).
-func checkBrowserWithoutWasm(rootDir string, violations *[]Violation) {
-	fset := token.NewFileSet()
-	_ = filepath.Walk(rootDir, func(path string, info os.FileInfo, err error) error {
-		if err != nil {
-			return nil
-		}
-		relPath, err := filepath.Rel(rootDir, path)
-		if err != nil {
-			return nil
-		}
-		rel := filepath.ToSlash(relPath)
-		if rel == "." {
-			return nil
-		}
-
-		if info.IsDir() {
-			if isIgnoredDir(rel) {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-
-		if isIgnoredDir(rel) {
-			return nil
-		}
-
-		if !strings.HasSuffix(info.Name(), ".go") {
-			return nil
-		}
-
-		f, err := parser.ParseFile(fset, path, nil, parser.ParseComments)
-		if err != nil {
-			return nil
-		}
-
-		header := parseHeaderComments(fset, f)
-		for _, line := range header {
-			if constraint.IsGoBuild(line) {
-				expr, err := constraint.Parse(line)
-				if err == nil && onlyBuildsAsNativeBrowser(expr) {
-					*violations = append(*violations, Violation{
-						File:    rel,
-						Line:    0,
-						Rule:    RuleBrowserWithoutWasm,
-						Message: fmt.Sprintf("%s: `//go:build %s` combines browser with !wasm; the browser binary is always wasm", rel, expr.String()),
-					})
-				}
-				break
-			}
 		}
 
 		return nil

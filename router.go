@@ -50,9 +50,7 @@ type Context interface {
 	// Assurance reads it; model.AssuranceNone when nothing was set.
 	Assurance() model.Assurance
 
-	// Isomorphic cookies.
-	SetCookie(c Cookie)                // writes a cookie to the response
-	Cookie(name string) (Cookie, bool) // reads a cookie from the request; ok=false if not found
+	// Cookies are not here: they are server and edge only, asked as ctx.(backend.Cookies) (webtyp.com/router/backend).
 	// Request-scoped identity. An auth middleware records the caller;
 	// handlers and mounted modules read it.
 	SetUserID(id string) // records the authenticated identity (id "" = anonymous)
