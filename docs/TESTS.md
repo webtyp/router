@@ -4,6 +4,7 @@
 |---|---|
 | [TestAccessIsOneDeclaration](../tests/rbac_typed_test.go) | AccessIsOneDeclaration |
 | [TestAccumulation](../layoutscan/layoutscan_test.go) | Accumulation |
+| [TestAllowCamera](../security/security_test.go) | AllowCamera opens the camera to the own origin only; default keeps it closed |
 | [TestAllowFrameAncestors](../security/security_test.go) | AllowFrameAncestors |
 | [TestAllowImages](../security/security_test.go) | AllowImages |
 | [TestAllowancesAccumulate](../security/security_test.go) | AllowancesAccumulate |

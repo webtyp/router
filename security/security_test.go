@@ -276,3 +276,15 @@ func TestPolicy_BlobMedia(t *testing.T) {
 		}
 	}
 }
+
+// TestAllowCamera: a page that takes photos opens the camera to its own origin only; the default keeps it closed.
+func TestAllowCamera(t *testing.T) {
+	headers, _, _ := servePolicy(Policy{}.AllowCamera(), nil, "https")
+	if got := headers[HeaderPermissionsPolicy]; got != "camera=(self), microphone=(), geolocation=(), payment=()" {
+		t.Errorf("Permissions-Policy = %q, want the camera open to self only", got)
+	}
+	headers, _, _ = servePolicy(Policy{}, nil, "https")
+	if got := headers[HeaderPermissionsPolicy]; got != DefaultPermissionsPolicy {
+		t.Errorf("default Permissions-Policy = %q, want %q", got, DefaultPermissionsPolicy)
+	}
+}

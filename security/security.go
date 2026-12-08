@@ -52,9 +52,12 @@ const DefaultContentSecurityPolicy = "default-src 'self'; " +
 // Remaining default header values, taken verbatim from the reviewed per-app
 // policy this package replaces.
 const (
-	DefaultXContentTypeOptions     = "nosniff"
-	DefaultReferrerPolicy          = "strict-origin-when-cross-origin"
-	DefaultPermissionsPolicy       = "camera=(), microphone=(), geolocation=(), payment=()"
+	DefaultXContentTypeOptions = "nosniff"
+	DefaultReferrerPolicy      = "strict-origin-when-cross-origin"
+	DefaultPermissionsPolicy   = "camera=(), microphone=(), geolocation=(), payment=()"
+	// cameraPermissionsPolicy is DefaultPermissionsPolicy with the camera opened to the app's own pages only
+	// (AllowCamera): never to a frame of another origin, and the browser still asks the person.
+	cameraPermissionsPolicy        = "camera=(self), microphone=(), geolocation=(), payment=()"
 	DefaultStrictTransportSecurity = "max-age=63072000; includeSubDomains"
 	DefaultXFrameOptions           = "DENY"
 	CrossOriginOpenerSameOrigin    = "same-origin"
@@ -64,21 +67,21 @@ const (
 // CSP directive names and base sources. The zero value of Policy rebuilds
 // DefaultContentSecurityPolicy from exactly these pieces.
 const (
-	directiveDefaultSrc            = "default-src"
-	directiveScriptSrc             = "script-src"
-	directiveStyleSrc              = "style-src"
-	directiveImgSrc                = "img-src"
-	directiveConnectSrc            = "connect-src"
-	directiveFontSrc               = "font-src"
-	directiveObjectSrc             = "object-src"
-	directiveBaseURI               = "base-uri"
-	directiveFormAction            = "form-action"
-	directiveFrameAncestors        = "frame-ancestors"
-	directiveRequireTrustedTypes   = "require-trusted-types-for"
-	directiveWorkerSrc             = "worker-src"
-	directiveFrameSrc              = "frame-src"
-	directiveMediaSrc              = "media-src"
-	directiveReportTo              = "report-to"
+	directiveDefaultSrc          = "default-src"
+	directiveScriptSrc           = "script-src"
+	directiveStyleSrc            = "style-src"
+	directiveImgSrc              = "img-src"
+	directiveConnectSrc          = "connect-src"
+	directiveFontSrc             = "font-src"
+	directiveObjectSrc           = "object-src"
+	directiveBaseURI             = "base-uri"
+	directiveFormAction          = "form-action"
+	directiveFrameAncestors      = "frame-ancestors"
+	directiveRequireTrustedTypes = "require-trusted-types-for"
+	directiveWorkerSrc           = "worker-src"
+	directiveFrameSrc            = "frame-src"
+	directiveMediaSrc            = "media-src"
+	directiveReportTo            = "report-to"
 )
 
 const (
@@ -126,19 +129,20 @@ const forwardedProtoHTTPS = "https"
 // Policy is a value type and every method returns a new Policy, so a partially
 // built policy cannot be mutated from elsewhere.
 type Policy struct {
-	images          []string
-	connections     []string
-	styles          []string
-	scripts         []string
-	scriptHashes    []string
-	fonts           []string
-	frameAncestors  []string
+	images              []string
+	connections         []string
+	styles              []string
+	scripts             []string
+	scriptHashes        []string
+	fonts               []string
+	frameAncestors      []string
 	reportEndpoint      string
 	reporter            securityevent.Reporter
 	hasReporter         bool
 	maxRequestBytes     int64
 	blobWorkers         bool
 	blobMedia           bool
+	camera              bool
 	crossOriginIsolated bool
 }
 
@@ -214,11 +218,27 @@ func (p Policy) AllowBlobMedia() Policy {
 	return p
 }
 
+// AllowCamera opens the camera to the app's own pages (Permissions-Policy camera=(self)) for packages that take
+// photos (components/photocapture declares it, sitec writes it to csp.json). Default policy keeps the camera closed
+// for apps that do not need it.
+func (p Policy) AllowCamera() Policy {
+	p.camera = true
+	return p
+}
+
 // CrossOriginIsolated emits Cross-Origin-Opener-Policy: same-origin and
 // Cross-Origin-Embedder-Policy: require-corp (required by SharedArrayBuffer / multi-threaded WASM).
 func (p Policy) CrossOriginIsolated() Policy {
 	p.crossOriginIsolated = true
 	return p
+}
+
+// permissionsPolicy is DefaultPermissionsPolicy, with the camera open to the app's own pages after AllowCamera.
+func (p Policy) permissionsPolicy() string {
+	if p.camera {
+		return cameraPermissionsPolicy
+	}
+	return DefaultPermissionsPolicy
 }
 
 // Middleware returns the policy as router middleware. Install it with r.Use()
@@ -232,7 +252,7 @@ func (p Policy) Middleware() router.Middleware {
 			}
 			ctx.SetHeader(HeaderXContentTypeOptions, DefaultXContentTypeOptions)
 			ctx.SetHeader(HeaderReferrerPolicy, DefaultReferrerPolicy)
-			ctx.SetHeader(HeaderPermissionsPolicy, DefaultPermissionsPolicy)
+			ctx.SetHeader(HeaderPermissionsPolicy, p.permissionsPolicy())
 			ctx.SetHeader(HeaderXFrameOptions, p.frameOptions())
 			if p.crossOriginIsolated {
 				ctx.SetHeader(HeaderCrossOriginOpener, CrossOriginOpenerSameOrigin)
