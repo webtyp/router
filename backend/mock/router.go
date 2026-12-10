@@ -241,7 +241,7 @@ func (r *Router) gateAndServe(method, path string, ctx router.Context) {
 	}
 
 	if route.info.Access != model.AccessPublic && ctx.UserID() == "" {
-		ctx.WriteStatus(403)
+		ctx.WriteStatus(401) // no identity; an identity without the permission is 403 below
 		return
 	}
 

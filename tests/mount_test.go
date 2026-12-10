@@ -103,8 +103,8 @@ func TestMountPreservesAccess(t *testing.T) {
 	if status, _ := serveMount(r, "GET", "/api/open", ""); status != 200 {
 		t.Errorf("mounted Public route serves anonymous: got %d, want 200", status)
 	}
-	if status, _ := serveMount(r, "GET", "/api/closed", ""); status != 403 {
-		t.Errorf("mounted guarded route rejects anonymous: got %d, want 403", status)
+	if status, _ := serveMount(r, "GET", "/api/closed", ""); status != 401 {
+		t.Errorf("mounted guarded route rejects anonymous: got %d, want 401", status)
 	}
 	if status, body := serveMount(r, "GET", "/api/closed", "authorized"); status != 200 || string(body) != "closed" {
 		t.Errorf("mounted guarded route serves authorized: got %d %q, want 200 %q", status, body, "closed")
@@ -112,8 +112,8 @@ func TestMountPreservesAccess(t *testing.T) {
 	if status, _ := serveMount(r, "GET", "/api/closed", "other"); status != 403 {
 		t.Errorf("mounted guarded route rejects unauthorized identity: got %d, want 403", status)
 	}
-	if status, _ := serveMount(r, "GET", "/direct", ""); status != 403 {
-		t.Errorf("direct guarded route rejects anonymous: got %d, want 403", status)
+	if status, _ := serveMount(r, "GET", "/direct", ""); status != 401 {
+		t.Errorf("direct guarded route rejects anonymous: got %d, want 401", status)
 	}
 }
 

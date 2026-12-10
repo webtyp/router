@@ -414,8 +414,8 @@ func guardedRejectsAnonymous(t *testing.T, f Factory) {
 	r, serve := build(t, f)
 	r.Get(testPath, ok("get")).Requires(Resource, Action)
 
-	if got := serve("GET", testPath, nil, Anonymous); got.Status != 403 {
-		t.Errorf("a guarded route rejects an anonymous caller with 403, got %d", got.Status)
+	if got := serve("GET", testPath, nil, Anonymous); got.Status != 401 {
+		t.Errorf("a guarded route rejects an anonymous caller with 401, got %d", got.Status)
 	}
 }
 
@@ -455,8 +455,8 @@ func authenticatedServesAnyIdentity(t *testing.T, f Factory) {
 	if got := serve("GET", testPath, nil, served(f, Unauthorized)); got.Status != 200 {
 		t.Errorf("an Authenticated route serves ANY identity, no permission checked: got %d", got.Status)
 	}
-	if got := serve("GET", testPath, nil, Anonymous); got.Status != 403 {
-		t.Errorf("an Authenticated route still rejects an anonymous caller: got %d, want 403", got.Status)
+	if got := serve("GET", testPath, nil, Anonymous); got.Status != 401 {
+		t.Errorf("an Authenticated route still rejects an anonymous caller: got %d, want 401", got.Status)
 	}
 }
 
@@ -523,7 +523,7 @@ func middlewareSkippedOnReject(t *testing.T, f Factory) {
 		}
 	})
 
-	if got := serve("GET", testPath, nil, Anonymous); got.Status != 403 {
+	if got := serve("GET", testPath, nil, Anonymous); got.Status != 401 {
 		t.Fatalf("setup: expected the guarded route to reject an anonymous caller, got %d", got.Status)
 	}
 	if handlerRan {
@@ -701,8 +701,8 @@ func opRouteEnforcesRBAC(t *testing.T, f Factory) {
 
 	opReg(t, r).Operation(op("guarded_thing"), ok("op-ran")).Requires(Resource, Action)
 
-	if got := f.ServeOp(r, op("guarded_thing"), nil, Anonymous); got.Status != 403 {
-		t.Errorf("a guarded Operation route rejects an anonymous caller with 403, got %d", got.Status)
+	if got := f.ServeOp(r, op("guarded_thing"), nil, Anonymous); got.Status != 401 {
+		t.Errorf("a guarded Operation route rejects an anonymous caller with 401, got %d", got.Status)
 	}
 	if got := f.ServeOp(r, op("guarded_thing"), nil, Authorized); got.Status != 200 {
 		t.Errorf("a guarded Operation route serves an identity the authorizer grants: got %d, want 200", got.Status)
@@ -959,8 +959,8 @@ func mfaRouteRejectsAnonymousWithoutChallenge(t *testing.T, f Factory) {
 	r.Post(testPath, ok("post")).Requires(Resource, Action).RequiresMFA()
 
 	got := serve("POST", testPath, nil, Anonymous)
-	if got.Status != 403 {
-		t.Errorf("expected 403, got %d", got.Status)
+	if got.Status != 401 {
+		t.Errorf("expected 401, got %d", got.Status)
 	}
 	if got.Challenge != "" {
 		t.Errorf("expected no challenge, got %q", got.Challenge)

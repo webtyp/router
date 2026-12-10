@@ -41,3 +41,7 @@ In every transport `Context.Path()` is the path only and `Context.RawQuery()` is
 - **Operation Identity:** `Operation.Valid()` requires non-empty `Module`, `Entity`, and exactly one valid `model.Action`. Operations are closed by default.
 - **Fail-Closed RBAC:** An unannotated route is private by default; access must be explicitly granted via `Requires(resource, action)` or `Public()`.
 - **Query Codec Bounds:** Arrays are strictly disallowed in query strings (`EncodeQuery` fails, `QueryReader.Array` returns false); multi-item collections must be sent in a request body.
+
+## Access gate
+
+No identity → 401 (no challenge); single-factor identity where a second factor is needed → 401 with `router.ChallengeMFARequired`; identity without the permission → 403.
