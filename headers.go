@@ -9,6 +9,11 @@ const HeaderIdempotencyKey = "Idempotency-Key"
 // HeaderWWWAuthenticate is the response header carrying an authentication challenge.
 const HeaderWWWAuthenticate = "WWW-Authenticate"
 
+// HeaderRetryAfter is the response header saying how many seconds to wait before trying again (RFC 9110
+// §10.2.3). The server's busy answer sends it (webtyp.com/server/httpd) and the browser's read retries honour it
+// (webtyp.com/rpc).
+const HeaderRetryAfter = "Retry-After"
+
 // HeaderHost is the request header naming the host the client asked for
 // ("user2.localhost:6060"). Transports answer ctx.GetHeader(HeaderHost) even
 // where the platform keeps it outside the header map (net/http's r.Host).
