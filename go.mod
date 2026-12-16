@@ -2,14 +2,14 @@ module webtyp.com/router
 
 go 1.26.8
 
-require webtyp.com/model v0.2.34
+require webtyp.com/model v0.2.35
 
 require webtyp.com/fmt v1.0.4
 
 require (
-	webtyp.com/events v0.1.17
+	webtyp.com/events v0.1.22
 	webtyp.com/json v0.5.40
-	webtyp.com/securityevent v0.0.2
+	webtyp.com/securityevent v0.0.10
 )
 
 require (
